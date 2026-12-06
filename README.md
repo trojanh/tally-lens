@@ -145,7 +145,8 @@ The output executables will be created in the `release/` folder:
 ## 🚀 Publishing to npm & GitHub Releases
 
 ### 1. Automated GitHub Releases (Windows .exe)
-A GitHub Action workflow (`.github/workflows/build-and-release.yml`) is included. Whenever you publish a GitHub Release or push a git version tag (`v*`):
+- **Automatic Releases on `main` (`.github/workflows/auto-release.yml`)**: Whenever app features (`feat:`), fixes (`fix:` / `perf:` / `refactor:`), or dependency updates (`chore(deps):`) land on `main` (skipping README-only and CI-only commits), GitHub Actions automatically calculates the next semantic version (`vX.Y.Z`), builds the Windows installers, generates release notes, and publishes a new GitHub Release.
+- **Manual / Tag Releases (`.github/workflows/build-and-release.yml`)**: Whenever you publish a GitHub Release or push a git version tag (`v*`):
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
@@ -171,6 +172,7 @@ An npm publishing workflow (`.github/workflows/npm-publish.yml`) is also include
 tally-lens/
 ├── .github/workflows/
 │   ├── ci.yml                 # Automated test & build verification on push/PR
+│   ├── auto-release.yml       # Auto semver bump & release trigger on main pushes
 │   ├── build-and-release.yml  # Windows .exe builder and GitHub Releases publisher
 │   └── npm-publish.yml        # Automated npm registry publisher
 ├── bin/

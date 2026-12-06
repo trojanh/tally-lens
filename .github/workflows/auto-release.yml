@@ -1,0 +1,68 @@
+name: Auto Release New Builds
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - '.github/**'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump override (auto inspects Conventional Commits since last tag)'
+        required: true
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: auto-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.plan.outputs.should_release }}
+      next_version: ${{ steps.plan.outputs.next_version }}
+      next_tag: ${{ steps.plan.outputs.next_tag }}
+      bump: ${{ steps.plan.outputs.bump }}
+      reason: ${{ steps.plan.outputs.reason }}
+
+    steps:
+      - name: Checkout Full History
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Calculate Next Release Version
+        id: plan
+        env:
+          BUMP_OVERRIDE: ${{ inputs.bump || 'auto' }}
+        run: node .github/scripts/calc-release.mjs
+
+  release:
+    needs: analyze
+    if: needs.analyze.outputs.should_release == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-and-release.yml
+    with:
+      release_tag: ${{ needs.analyze.outputs.next_tag }}
