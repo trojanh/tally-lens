@@ -7,10 +7,17 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Tag name to create and publish (e.g., v1.1.0)'
+        required: false
+        type: string
+        default: ''
 
 concurrency:
-  group: release-installer-${{ github.event.release.tag_name || github.ref_name }}
-  cancel-in-progress: true
+  group: release-installer-${{ inputs.release_tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: ${{ inputs.release_tag == '' }}
 
 jobs:
   build-windows:
@@ -38,11 +45,12 @@ jobs:
         id: version
         shell: pwsh
         env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          $rawTag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } elseif ($env:REF -like 'refs/tags/*') { $env:REF_NAME } else { '' }
+          $rawTag = if ($env:INPUT_RELEASE_TAG) { $env:INPUT_RELEASE_TAG } elseif ($env:RELEASE_TAG) { $env:RELEASE_TAG } elseif ($env:REF -like 'refs/tags/*') { $env:REF_NAME } else { '' }
           $cleanVer = $rawTag -replace '^v', ''
           if ($cleanVer -match '^\d+\.\d+\.\d+([\-+][0-9A-Za-z\.-]+)?$') {
             "value=$cleanVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -77,9 +85,11 @@ jobs:
 
       - name: Publish Installer to GitHub Release
         uses: softprops/action-gh-release@v2
-        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ inputs.release_tag != '' && github.sha || '' }}
+          generate_release_notes: ${{ github.event_name != 'release' }}
           files: |
             release/TallyLens-Setup-*.exe
             release/TallyLens-Portable-*.exe
