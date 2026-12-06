@@ -53,11 +53,11 @@ jobs:
           $tagOut = if ($rawTag) { $rawTag } else { $env:REF_NAME }
           "tag=$tagOut" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Build Frontend & Electron
-        run: npm run build && npm run build:electron
+      - name: Apply Release Version
+        run: npm version ${{ steps.version.outputs.value }} --no-git-tag-version --allow-same-version
 
-      - name: Package Windows Direct Installer (.exe)
-        run: npx electron-builder --win --publish never -c.extraMetadata.version=${{ steps.version.outputs.value }}
+      - name: Build Windows Direct Installer (.exe)
+        run: npm run build:win
 
       - name: Verify Built Installers
         shell: pwsh
