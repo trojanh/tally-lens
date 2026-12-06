@@ -1,10 +1,16 @@
-name: Build Windows App & Release
+name: Build & Publish Direct Installer
 
 on:
+  release:
+    types: [published]
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+
+concurrency:
+  group: release-installer-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:
@@ -19,7 +25,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install Dependencies
@@ -28,13 +34,54 @@ jobs:
       - name: Run Tests
         run: npm test
 
-      - name: Build Windows Executables (.exe)
-        run: npm run build:win
+      - name: Determine Release Version
+        id: version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $rawTag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } elseif ($env:REF -like 'refs/tags/*') { $env:REF_NAME } else { '' }
+          $cleanVer = $rawTag -replace '^v', ''
+          if ($cleanVer -match '^\d+\.\d+\.\d+([\-+][0-9A-Za-z\.-]+)?$') {
+            "value=$cleanVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            $pkgVer = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            "value=$pkgVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+          $tagOut = if ($rawTag) { $rawTag } else { $env:REF_NAME }
+          "tag=$tagOut" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Upload Release Assets
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Build Frontend & Electron
+        run: npm run build && npm run build:electron
+
+      - name: Package Windows Direct Installer (.exe)
+        run: npx electron-builder --win --publish never -c.extraMetadata.version=${{ steps.version.outputs.value }}
+
+      - name: Verify Built Installers
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path release -Filter *.exe
+          if (-not $files -or $files.Count -eq 0) {
+            throw "No .exe installer artifacts were produced in release/"
+          }
+          $files | Format-Table Name, Length
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
         with:
-          files: release/*.exe
+          name: windows-installers-${{ steps.version.outputs.value }}
+          path: release/*.exe
+          if-no-files-found: error
+
+      - name: Publish Installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          files: |
+            release/TallyLens-Setup-*.exe
+            release/TallyLens-Portable-*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

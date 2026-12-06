@@ -137,20 +137,20 @@ npm run build:win
 ```
 
 The output executables will be created in the `release/` folder:
-- `release/TallyLens-Setup-1.0.0.exe` (Windows NSIS Setup installer)
-- `release/TallyLens 1.0.0.exe` (Portable executable - runs without installation)
+- `release/TallyLens-Setup-1.0.0.exe` (Windows NSIS Setup direct installer)
+- `release/TallyLens-Portable-1.0.0.exe` (Portable executable - runs without installation)
 
 ---
 
 ## 🚀 Publishing to npm & GitHub Releases
 
 ### 1. Automated GitHub Releases (Windows .exe)
-A GitHub Action workflow (`.github/workflows/build-and-release.yml`) is included. Whenever you push a git version tag:
+A GitHub Action workflow (`.github/workflows/build-and-release.yml`) is included. Whenever you publish a GitHub Release or push a git version tag (`v*`):
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
-GitHub Actions will automatically spin up a `windows-latest` runner, compile the Windows `.exe` installer, and attach it to a new GitHub Release.
+GitHub Actions will automatically spin up a `windows-latest` runner, run unit tests, compile the Windows NSIS Setup installer (`TallyLens-Setup-<version>.exe`) and Portable executable (`TallyLens-Portable-<version>.exe`), and publish them directly to the GitHub Release.
 
 ### 2. Publishing to npm from GitHub
 An npm publishing workflow (`.github/workflows/npm-publish.yml`) is also included.

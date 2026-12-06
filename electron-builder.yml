@@ -17,10 +17,12 @@ win:
       arch:
         - x64
   icon: build/icon.ico
-  artifactName: "${productName}-Setup-${version}.${ext}"
 nsis:
+  artifactName: "${productName}-Setup-${version}.${ext}"
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: TallyLens
+portable:
+  artifactName: "${productName}-Portable-${version}.${ext}"
